@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="estilos.css">
+    <title>Agregar y Modificar Datos en la Tabla</title>
+    <style>
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid black;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .delete-btn, .edit-btn, .save-btn {
+            padding: 5px;
+            cursor: pointer;
+            border: none;
+            color: white;
+        }
+        .delete-btn { background-color: red; }
+        .edit-btn { background-color: blue; margin-left: 5px; }
+        .save-btn { background-color: green; margin-left: 5px; display: none; }
+        #searchInput, #fileInput {
+            margin-bottom: 6px;
+            padding: 5px;
+            width: 30%;
+        }
+    </style>
+</head>
+<body>
+<h1>Carpetas 2025</h1><br><br>
+    <h2>JUZGADO DE CONTROL IGUALA</h2>
+
+   
+
+    <form id="dataForm">
+        <label for="carpeta">CARPETA:</label>
+        <input type="text" id="carpeta" required>
+        
+        <label for="juez">Juez:</label>
+        <input type="text" id="juez" required>
+        
+        <label for="concluido">Concluida por:</label>
+        <input type="text" id="concluido" required>
+
+        <label for="ultimaActuacion">Última Actuación:</label>
+        <input type="text" id="ultimaActuacion" required>
+        
+        <button type="submit">Agregar</button>
+    </form><br><br>
+    <input type="text" id="searchInput" placeholder="Buscar carpeta..."><br><br>
+
+    <button onclick="descargarDatos()">📥 Descargar Datos</button><br><br>
+    <input type="file" id="fileInput" accept=".json" onchange="cargarDesdeArchivo()">
+
+    <h2>Datos Ingresados</h2>
+    <table id="dataTable">
+        <thead>
+            <tr>
+                <th>Carpeta</th>
+                <th>Juez</th>
+                <th>Concluido por</th>
+                <th>Última Actuación</th>
+                <th>Ocupada por</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+        </tbody>
+    </table>
+
+    <script>
+        function guardarDatos() {
+            let datos = [];
+            let filas = document.querySelectorAll("#dataTable tbody tr");
+            filas.forEach(fila => {
+                let celdas = fila.querySelectorAll("td");
+                datos.push({
+                    carpeta: celdas[0].textContent,
+                    juez: celdas[1].textContent,
+                    concluido: celdas[2].textContent,
+                    ultimaActuacion: celdas[3].textContent,
+                    ocupadaPor: celdas[4].textContent
+                });
+            });
+            localStorage.setItem("datosTabla2025", JSON.stringify(datos));
+        }
+
+        function cargarDatos() {
+            let datosGuardados = localStorage.getItem("datosTabla2025");
+            if (datosGuardados) {
+                let datos = JSON.parse(datosGuardados);
+                datos.forEach(dato => agregarFila(dato.carpeta, dato.juez, dato.concluido, dato.ultimaActuacion, dato.ocupadaPor));
+            }
+        }
+
+        function agregarFila(carpeta, juez, concluido, ultimaActuacion, ocupadaPor = "No asignado") {
+            let table = document.getElementById("dataTable").getElementsByTagName("tbody")[0];
+            let newRow = table.insertRow();
+
+            newRow.insertCell(0).textContent = carpeta;
+            newRow.insertCell(1).textContent = juez;
+            newRow.insertCell(2).textContent = concluido;
+            newRow.insertCell(3).textContent = ultimaActuacion;
+            newRow.insertCell(4).textContent = ocupadaPor;
+
+            let actionsCell = newRow.insertCell(5);
+            let deleteButton = document.createElement("button");
+            deleteButton.textContent = "Eliminar";
+            deleteButton.classList.add("delete-btn");
+            deleteButton.onclick = function() {
+                newRow.remove();
+                guardarDatos();
+            };
+            actionsCell.appendChild(deleteButton);
+
+            let editButton = document.createElement("button");
+            editButton.textContent = "Editar";
+            editButton.classList.add("edit-btn");
+            editButton.onclick = function() {
+                editarFila(newRow);
+            };
+            actionsCell.appendChild(editButton);
+
+            let saveButton = document.createElement("button");
+            saveButton.textContent = "Guardar";
+            saveButton.classList.add("save-btn");
+            saveButton.onclick = function() {
+                guardarEdicion(newRow, saveButton, editButton);
+            };
+            actionsCell.appendChild(saveButton);
+
+            ordenarTabla(); // Ordenamos la tabla después de agregar una nueva fila
+            guardarDatos();
+        }
+
+        function ordenarTabla() {
+            let table = document.getElementById("dataTable").getElementsByTagName("tbody")[0];
+            let rows = Array.from(table.rows);
+
+            if (rows.length === 0) return;
+
+            rows.sort((a, b) => {
+                let carpetaA = a.cells[0].textContent;
+                let carpetaB = b.cells[0].textContent;
+
+                let [letraA, numA, yearA] = extraerPartesCarpeta(carpetaA);
+                let [letraB, numB, yearB] = extraerPartesCarpeta(carpetaB);
+
+                if (letraA !== letraB) {
+                    return letraA.localeCompare(letraB); // Ordena por letra
+                }
+                if (numA !== numB) {
+                    return numA - numB; // Ordena por número
+                }
+                return yearA - yearB; // Ordena por año
+            });
+
+            rows.forEach(row => table.appendChild(row));
+            guardarDatos();
+        }
+
+        function extraerPartesCarpeta(carpeta) {
+            let match = carpeta.match(/^([A-Z])-?(\d+)\/(\d{4})$/i);
+            if (match) {
+                return [match[1].toUpperCase(), parseInt(match[2]), parseInt(match[3])];
+            }
+            return ["", 0, 0]; // Si no coincide con el formato esperado
+        }
+
+        function editarFila(row) {
+            let celdas = row.querySelectorAll("td");
+            for (let i = 0; i < celdas.length - 1; i++) { 
+                let valorActual = celdas[i].textContent;
+                let input = document.createElement("input");
+                input.type = "text";
+                input.value = valorActual;
+                celdas[i].textContent = "";
+                celdas[i].appendChild(input);
+            }
+            let buttons = row.querySelectorAll("button");
+            buttons[1].style.display = "none";
+            buttons[2].style.display = "inline";
+        }
+
+        function guardarEdicion(row, saveButton, editButton) {
+            let celdas = row.querySelectorAll("td");
+            for (let i = 0; i < celdas.length - 1; i++) { 
+                let input = celdas[i].querySelector("input");
+                if (input) {
+                    celdas[i].textContent = input.value.trim();
+                }
+            }
+            saveButton.style.display = "none";
+            editButton.style.display = "inline";
+            ordenarTabla(); // Volver a ordenar después de editar
+            guardarDatos();
+        }
+
+        document.getElementById("dataForm").addEventListener("submit", function(event) {
+            event.preventDefault();
+            let carpeta = document.getElementById("carpeta").value.trim();
+            let juez = document.getElementById("juez").value.trim();
+            let concluido = document.getElementById("concluido").value.trim();
+            let ultimaActuacion = document.getElementById("ultimaActuacion").value.trim();
+            if (!carpeta || !juez || !concluido || !ultimaActuacion) {
+                alert("Por favor, completa todos los campos correctamente.");
+                return;
+            }
+            agregarFila(carpeta, juez, concluido, ultimaActuacion);
+            document.getElementById("dataForm").reset();
+        });
+
+        // Función para filtrar los resultados de la tabla por la carpeta
+        document.getElementById("searchInput").addEventListener("input", function(event) {
+            let searchQuery = event.target.value.toLowerCase();
+            let rows = document.querySelectorAll("#dataTable tbody tr");
+
+            rows.forEach(row => {
+                let carpeta = row.cells[0].textContent.toLowerCase();
+                if (carpeta.includes(searchQuery)) {
+                    row.style.display = "";
+                } else {
+                    row.style.display = "none";
+                }
+            });
+        });
+
+        function descargarDatos() {
+            let datos = localStorage.getItem("datosTabla2025");
+            let blob = new Blob([datos], { type: "application/json" });
+            let a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "datos2025.json";
+            a.click();
+        }
+
+        function cargarDesdeArchivo() {
+            let fileInput = document.getElementById("fileInput");
+            let archivo = fileInput.files[0];
+
+            if (archivo) {
+                let reader = new FileReader();
+                reader.onload = function(e) {
+                    localStorage.setItem("datosTabla2025", e.target.result);
+                    location.reload();
+                };
+                reader.readAsText(archivo);
+            }
+        }
+
+        window.onload = cargarDatos;
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Transcribir Audio a Word</title>
+</head>
+<body>
+  <h2>Sube un archivo de audio para transcribir</h2>
+  <form id="uploadForm">
+    <input type="file" name="audio" accept="audio/*" required />
+    <button type="submit">Enviar y Transcribir</button>
+  </form>
+
+  <p id="status"></p>
+
+  <script>
+    const form = document.getElementById('uploadForm');
+    const status = document.getElementById('status');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const fileInput = form.querySelector('input[type="file"]');
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('audio', file);
+
+      status.textContent = 'Transcribiendo... por favor espera.';
+
+      try {
+        const response = await fetch('/upload', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          status.textContent = 'Error durante la transcripción.';
+          return;
+        }
+
+        // Descarga el archivo Word transcrito
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'transcripcion.docx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        status.textContent = '¡Transcripción completada!';
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
